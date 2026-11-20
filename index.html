@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Power and sample size explorer</title>
+<style>
+:root{--text-primary:#0b0b0b;--text-secondary:#52514e;--text-muted:#898781;--bg-neutral:#f1efe8;--border:rgba(11,11,11,.12);--border-strong:rgba(11,11,11,.25);--page:#fcfcfb;--radius:8px}
+@media (prefers-color-scheme:dark){:root{--text-primary:#f0efec;--text-secondary:#c3c2b7;--text-muted:#898781;--bg-neutral:#262624;--border:rgba(255,255,255,.12);--border-strong:rgba(255,255,255,.25);--page:#151515}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--text-primary);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.6}
+main{max-width:720px;margin:0 auto;padding:2rem 1.25rem 4rem}
+h1{font-size:22px;font-weight:500;margin:0 0 .25rem}
+h2{font-size:18px;font-weight:500;margin:2.5rem 0 .25rem}
+p.sub{color:var(--text-secondary);font-size:14px;margin:0 0 1.25rem}
+.row{display:flex;align-items:center;gap:12px;margin:0 0 10px}
+.row label{font-size:14px;color:var(--text-secondary);min-width:150px}
+.row span.v{font-size:14px;font-weight:500;min-width:64px;text-align:right}
+input[type=range]{flex:1;accent-color:#2a78d6}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0}
+.card{background:var(--bg-neutral);border-radius:var(--radius);padding:10px 12px}
+.card .l{font-size:12px;color:var(--text-secondary)}
+.card .n{font-size:22px;font-weight:500}
+.lg{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--text-secondary);margin:6px 0}
+.lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+svg text{font-size:11px;fill:var(--text-muted)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 8px;align-items:center}
+.btns span{font-size:13px;color:var(--text-secondary)}
+button{font:inherit;font-size:13px;padding:4px 10px;border-radius:var(--radius);border:.5px solid var(--border-strong);background:transparent;color:var(--text-primary);cursor:pointer}
+button:hover{background:var(--bg-neutral)}
+</style>
+</head>
+<body>
+<main>
+<h1>Power and sample size explorer</h1>
+<p class="sub">Two-sided α = 0.05. Drag the sliders to see how the true difference and sample size change power.</p>
+
+<h2>1. Two proportions: p1 = 50%, n2 = 400</h2>
+<p class="sub">Null vs alternative distribution of the observed difference, plus the power curve.</p>
+<div class="row"><label for="d1">True difference Δ</label><input type="range" id="d1" min="0" max="30" step="0.5" value="15.5"><span class="v" id="d1v"></span></div>
+<div class="row"><label for="n1">n1 (n2 = 400)</label><input type="range" id="n1" min="20" max="400" step="10" value="100"><span class="v" id="n1v"></span></div>
+<div class="cards">
+<div class="card"><div class="l">Standard error</div><div class="n" id="se1"></div></div>
+<div class="card"><div class="l">Significance cutoff</div><div class="n" id="cut1"></div></div>
+<div class="card"><div class="l">Power</div><div class="n" id="pw1"></div></div>
+<div class="card"><div class="l">MDD at 80% power</div><div class="n" id="mdd1"></div></div>
+</div>
+<div class="lg"><span><i style="background:#888780"></i>Null: no true difference</span><span><i style="background:#E24B4A"></i>α: false positive</span><span><i style="background:#2a78d6"></i>Alternative: true difference Δ</span><span><i style="background:#2a78d6;opacity:.35"></i>Power</span><span><i style="background:#B4B2A9;opacity:.5"></i>β: missed</span></div>
+<svg id="dist1" viewBox="0 0 680 230" width="100%" role="img" aria-label="Null and alternative distributions for the difference in proportions"></svg>
+<div class="lg" style="margin-top:14px"><span><i style="background:#2a78d6"></i>Power vs true difference</span><span><i style="background:#888780"></i>Dashed: 50% and 80% power</span></div>
+<svg id="pc1" viewBox="0 0 680 200" width="100%" role="img" aria-label="Power curve"></svg>
+
+<h2>2. One-sample mean: μ₀ = 100, σ = 10</h2>
+<p class="sub">How increasing n narrows both curves until the alternative clears the cutoff.</p>
+<div class="row"><label for="n2">Sample size n</label><input type="range" id="n2" min="2" max="80" step="1" value="10"><span class="v" id="n2v"></span></div>
+<div class="row"><label for="d2">True difference Δ</label><input type="range" id="d2" min="1" max="10" step="0.5" value="5"><span class="v" id="d2v"></span></div>
+<div class="btns"><span>Jump to n for power:</span><button data-z="0">50%</button><button data-z="0.8416">80%</button><button data-z="1.2816">90%</button><button data-z="1.6449">95%</button></div>
+<div class="cards">
+<div class="card"><div class="l">SE = 10/√n</div><div class="n" id="se2"></div></div>
+<div class="card"><div class="l">Cutoff (100 + 1.96 SE)</div><div class="n" id="cut2"></div></div>
+<div class="card"><div class="l">Δ in SE units</div><div class="n" id="dz2"></div></div>
+<div class="card"><div class="l">Power</div><div class="n" id="pw2"></div></div>
+</div>
+<div class="lg"><span><i style="background:#888780"></i>Null: μ = 100</span><span><i style="background:#2a78d6"></i>Alternative: μ = 100 + Δ</span><span><i style="background:#2a78d6;opacity:.35"></i>Power</span><span><i style="background:#B4B2A9;opacity:.5"></i>β: missed</span><span><i style="background:#E24B4A"></i>α tail</span></div>
+<svg id="g2" viewBox="0 0 680 250" width="100%" role="img" aria-label="Null and alternative sampling distributions of the mean"></svg>
+</main>
+
+<script>
+const Z=1.96;
+function erf(x){const s=Math.sign(x);x=Math.abs(x);const t=1/(1+0.3275911*x);return s*(1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*Math.exp(-x*x))}
+const Phi=x=>0.5*(1+erf(x/Math.SQRT2));
+const pdf=x=>Math.exp(-x*x/2)/Math.sqrt(2*Math.PI);
+const NS='http://www.w3.org/2000/svg';
+const $=id=>document.getElementById(id);
+function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e}
+function txt(s,x,y,p,anchor){const e=el('text',{x,y,'text-anchor':anchor||'middle'},p);e.textContent=s;return e}
+function area(p,X,Y,B,f,a,b,lo,hi,step,fill,op){a=Math.max(a,lo);b=Math.min(b,hi);if(b<=a)return;let s=`M${X(a)},${B}`;for(let v=a;v<=b;v+=step)s+=`L${X(v)},${Y(f(v))}`;s+=`L${X(b)},${Y(f(b))}L${X(b)},${B}Z`;el('path',{d:s,fill,'fill-opacity':op},p)}
+function curve(p,X,Y,f,lo,hi,step,stroke){let s='';for(let v=lo;v<=hi;v+=step)s+=(s?'L':'M')+X(v)+','+Y(f(v));el('path',{d:s,fill:'none',stroke,'stroke-width':2},p)}
+
+function draw1(){
+const D=$('dist1'),P=$('pc1');
+const d=+$('d1').value,n1=+$('n1').value,n2=400;
+const se=Math.sqrt(0.25*(1/n1+1/n2))*100;
+const pw=Phi(d/se-Z)+Phi(-d/se-Z);
+const mdd=(Z+0.8416)*se;
+$('d1v').textContent=d.toFixed(1)+' pp';$('n1v').textContent=n1;
+$('se1').textContent=se.toFixed(1)+' pp';$('cut1').textContent='±'+(Z*se).toFixed(1)+' pp';
+$('pw1').textContent=(pw*100).toFixed(0)+'%';$('mdd1').textContent=mdd.toFixed(1)+' pp';
+D.innerHTML='';
+const L=30,R=660,T=15,B=195,xmin=-35,xmax=45;
+const X=v=>L+(v-xmin)/(xmax-xmin)*(R-L);
+const ymax=pdf(0)/se*1.1,Y=v=>B-v/ymax*(B-T);
+const f0=v=>pdf(v/se)/se,f1=v=>pdf((v-d)/se)/se,cut=Z*se;
+area(D,X,Y,B,f1,xmin,cut,xmin,xmax,0.25,'#B4B2A9',0.45);
+area(D,X,Y,B,f1,cut,xmax,xmin,xmax,0.25,'#2a78d6',0.3);
+area(D,X,Y,B,f0,xmin,-cut,xmin,xmax,0.25,'#E24B4A',0.6);
+area(D,X,Y,B,f0,cut,xmax,xmin,xmax,0.25,'#E24B4A',0.6);
+curve(D,X,Y,f0,xmin,xmax,0.25,'#888780');curve(D,X,Y,f1,xmin,xmax,0.25,'#2a78d6');
+el('line',{x1:L,x2:R,y1:B,y2:B,stroke:'#B4B2A9'},D);
+for(let v=-30;v<=40;v+=10){el('line',{x1:X(v),x2:X(v),y1:B,y2:B+4,stroke:'#B4B2A9'},D);txt(v,X(v),B+16,D)}
+txt('Observed difference p2 − p1 (percentage points)',(L+R)/2,B+31,D);
+[cut,-cut].forEach(c=>el('line',{x1:X(c),x2:X(c),y1:T,y2:B,stroke:'#E24B4A','stroke-dasharray':'4 3'},D));
+txt('cutoff +'+cut.toFixed(1),X(cut)+4,T+10,D,'start');txt('−'+cut.toFixed(1),X(-cut)-4,T+10,D,'end');
+txt('0',X(0),Y(f0(0))-6,D);if(d>0)txt('Δ = '+d.toFixed(1),X(d),Y(f1(d))-6,D);
+P.innerHTML='';
+const l=45,r=660,t=10,b=165,dm=30;
+const px=v=>l+v/dm*(r-l),py=v=>b-v*(b-t);
+[0,0.25,0.5,0.75,1].forEach(v=>{el('line',{x1:l,x2:r,y1:py(v),y2:py(v),stroke:'#D3D1C7','stroke-width':0.5},P);txt((v*100)+'%',l-6,py(v)+4,P,'end')});
+[0.5,0.8].forEach(v=>el('line',{x1:l,x2:r,y1:py(v),y2:py(v),stroke:'#888780','stroke-dasharray':'4 3'},P));
+for(let v=0;v<=30;v+=5)txt(v,px(v),b+15,P);
+txt('True difference Δ (percentage points)',(l+r)/2,b+30,P);
+let s='';for(let v=0;v<=dm;v+=0.25){const p=Phi(v/se-Z)+Phi(-v/se-Z);s+=(s?'L':'M')+px(v)+','+py(p)}
+el('path',{d:s,fill:'none',stroke:'#2a78d6','stroke-width':2},P);
+const m50=Z*se;if(m50<=dm){el('circle',{cx:px(m50),cy:py(0.5),r:3,fill:'#888780'},P);txt(m50.toFixed(1)+' (50% power)',px(m50)+6,py(0.5)+14,P,'start')}
+if(mdd<=dm){el('circle',{cx:px(mdd),cy:py(0.8),r:3,fill:'#888780'},P);txt(mdd.toFixed(1),px(mdd)+6,py(0.8)-6,P,'start')}
+el('circle',{cx:px(d),cy:py(pw),r:5,fill:'#2a78d6',stroke:'#fff','stroke-width':2},P);
+}
+
+function draw2(){
+const G=$('g2'),S=10,M0=100;
+const n=+$('n2').value,d=+$('d2').value;
+const se=S/Math.sqrt(n),cut=M0+Z*se,dz=d/se,pw=Phi(dz-Z)+Phi(-dz-Z);
+$('n2v').textContent=n;$('d2v').textContent=d;
+$('se2').textContent=se.toFixed(2);$('cut2').textContent=cut.toFixed(1);
+$('dz2').textContent=dz.toFixed(2);$('pw2').textContent=(pw*100).toFixed(0)+'%';
+G.innerHTML='';
+const L=30,R=660,T=20,B=205,xmin=88,xmax=116;
+const X=v=>L+(v-xmin)/(xmax-xmin)*(R-L),ymax=pdf(0)/(S/Math.sqrt(80))*1.05,Y=v=>B-Math.min(v/ymax,1)*(B-T);
+const f0=v=>pdf((v-M0)/se)/se,f1=v=>pdf((v-M0-d)/se)/se;
+area(G,X,Y,B,f1,xmin,cut,xmin,xmax,0.05,'#B4B2A9',0.45);
+area(G,X,Y,B,f1,cut,xmax,xmin,xmax,0.05,'#2a78d6',0.3);
+area(G,X,Y,B,f0,xmin,M0-Z*se,xmin,xmax,0.05,'#E24B4A',0.6);
+area(G,X,Y,B,f0,cut,xmax,xmin,xmax,0.05,'#E24B4A',0.6);
+curve(G,X,Y,f0,xmin,xmax,0.05,'#888780');curve(G,X,Y,f1,xmin,xmax,0.05,'#2a78d6');
+el('line',{x1:L,x2:R,y1:B,y2:B,stroke:'#B4B2A9'},G);
+for(let v=90;v<=115;v+=5){el('line',{x1:X(v),x2:X(v),y1:B,y2:B+4,stroke:'#B4B2A9'},G);txt(v,X(v),B+16,G)}
+txt('Sample mean x̄',(L+R)/2,B+32,G);
+el('line',{x1:X(cut),x2:X(cut),y1:T-8,y2:B,stroke:'#E24B4A','stroke-dasharray':'4 3'},G);
+txt('cutoff '+cut.toFixed(1),X(cut)+4,T,G,'start');
+const yb=B-10;
+el('line',{x1:X(M0),x2:X(cut),y1:yb,y2:yb,stroke:'#888780','stroke-width':2},G);
+el('line',{x1:X(cut),x2:X(M0+d),y1:yb,y2:yb,stroke:'#2a78d6','stroke-width':2},G);
+txt('1.96 SE',(X(M0)+X(cut))/2,yb-5,G);
+const rest=dz-Z;txt((rest>=0?'+':'')+rest.toFixed(2)+' SE',(X(cut)+X(M0+d))/2,yb+(rest<0?14:-5),G);
+[M0,M0+d].forEach(m=>el('line',{x1:X(m),x2:X(m),y1:B,y2:B-4,stroke:'#5F5E5A','stroke-width':2},G));
+}
+
+['d1','n1'].forEach(id=>$(id).addEventListener('input',draw1));
+['d2','n2'].forEach(id=>$(id).addEventListener('input',draw2));
+document.querySelectorAll('.btns button').forEach(b=>b.addEventListener('click',()=>{
+const d=+$('d2').value,z=+b.dataset.z;
+let n=Math.ceil(Math.pow((Z+z)*10/d,2));n=Math.max(2,Math.min(80,n));$('n2').value=n;draw2();
+}));
+draw1();draw2();
+</script>
+</body>
+</html>
