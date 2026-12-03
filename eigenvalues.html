@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eigenvalues of a 3×3 matrix</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+.matrix-wrap { display: flex; align-items: center; gap: 10px; margin: 1rem 0; flex-wrap: wrap; }
+.matrix { display: grid; grid-template-columns: repeat(3, 72px); gap: 6px; padding: 6px 10px; border-left: 2px solid var(--text-secondary); border-right: 2px solid var(--text-secondary); border-radius: 6px; }
+.matrix input { width: 72px; height: 36px; text-align: center; font: inherit; font-size: 15px; border: .5px solid var(--border-strong); border-radius: var(--radius); background: transparent; color: var(--text-primary); }
+.matrix input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.matrix input.bad { border-color: #E24B4A; }
+.m-label { font-size: 20px; font-weight: 500; }
+.step { border-left: 2px solid var(--border-strong); padding: .25rem 0 .25rem 1rem; margin: 1.25rem 0; }
+.step h3 { font-size: 15px; font-weight: 500; margin: 0 0 .4rem; }
+.step p { font-size: 14px; color: var(--text-secondary); margin: .25rem 0; }
+.math { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 14px; background: var(--bg-neutral); border-radius: var(--radius); padding: 8px 12px; margin: .4rem 0; overflow-x: auto; white-space: pre; }
+.eig-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 14px 0; }
+.eig { background: var(--bg-neutral); border-radius: var(--radius); padding: 10px 12px; }
+.eig .l { font-size: 12px; color: var(--text-secondary); }
+.eig .n { font-size: 22px; font-weight: 500; }
+.eig .vec { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; color: var(--text-secondary); margin-top: 4px; }
+.tag { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 10px; margin-left: 6px; vertical-align: 2px; }
+.tag.warn { background: #FAEEDA; color: #633806; }
+.tag.info { background: #E6F1FB; color: #0C447C; }
+.err { color: #E24B4A; font-size: 13px; min-height: 18px; }
+</style>
+</head>
+<body>
+<nav id="sidebar"></nav>
+<div class="content">
+  <div class="topbar"><button id="menu-toggle" aria-label="Open menu">☰</button></div>
+  <main>
+    <h1>Eigenvalues of a 3×3 matrix</h1>
+    <p class="sub">Type in a matrix or pick an example. The eigenvalues, eigenvectors, and every step update as you type.</p>
+
+    <div class="btns"><span>Examples:</span>
+      <button data-p="sym">Symmetric</button>
+      <button data-p="diag">Triangular</button>
+      <button data-p="rot">Rotation (complex)</button>
+      <button data-p="rep">Repeated</button>
+      <button data-p="def">Defective</button>
+      <button data-p="cov">Covariance</button>
+      <button id="rand">Random</button>
+    </div>
+
+    <div class="matrix-wrap">
+      <span class="m-label">A =</span>
+      <div class="matrix" id="matrix"></div>
+    </div>
+    <div class="err" id="err"></div>
+
+    <div class="eig-grid" id="eigs"></div>
+
+    <h2>Characteristic polynomial</h2>
+    <p class="sub">Eigenvalues are where p(λ) = det(A − λI) crosses zero. Complex eigenvalues don't cross the axis.</p>
+    <div class="lg"><span><i style="background:#2a78d6"></i>p(λ)</span><span><i style="background:#E24B4A"></i>Real eigenvalues</span></div>
+    <svg id="plot" viewBox="0 0 680 260" width="100%" role="img" aria-label="Plot of the characteristic polynomial"></svg>
+
+    <h2>Step by step</h2>
+    <div id="steps"></div>
+  </main>
+</div>
+<script src="assets/nav.js"></script>
+<script>
+const PRESETS = {
+  sym:  [[2,1,0],[1,3,1],[0,1,4]],
+  diag: [[4,1,2],[0,-1,3],[0,0,2]],
+  rot:  [[0,-1,0],[1,0,0],[0,0,2]],
+  rep:  [[2,0,0],[0,2,0],[0,0,5]],
+  def:  [[3,1,0],[0,3,1],[0,0,3]],
+  cov:  [[4,2,0.6],[2,3,0.4],[0.6,0.4,1]]
+};
+const $ = id => document.getElementById(id);
+const EPS = 1e-9;
+
+const grid = $('matrix');
+for (let i = 0; i < 9; i++) {
+  const inp = document.createElement('input');
+  inp.type = 'text'; inp.inputMode = 'decimal';
+  inp.setAttribute('aria-label', `Row ${Math.floor(i/3)+1}, column ${i%3+1}`);
+  inp.addEventListener('input', update);
+  grid.appendChild(inp);
+}
+const inputs = [...grid.querySelectorAll('input')];
+function setMatrix(M) { M.flat().forEach((v, i) => inputs[i].value = v); update(); }
+
+function fmt(x, d = 4) {
+  if (!isFinite(x)) return '—';
+  const r = Math.round(x * 10 ** d) / 10 ** d;
+  return (Object.is(r, -0) || r === 0 ? 0 : r).toString().replace('-', '−');
+}
+function fmtC(z) {
+  if (Math.abs(z.im) < 1e-9) return fmt(z.re);
+  const re = Math.abs(z.re) < 1e-9 ? '' : fmt(z.re);
+  const im = fmt(Math.abs(z.im));
+  const sign = z.im < 0 ? '−' : (re ? '+' : '');
+  return `${re}${re ? ' ' : ''}${sign}${re ? ' ' : ''}${im === '1' ? '' : im}i`;
+}
+const sgn = x => x < 0 ? '−' : '+';
+
+const C = (re, im = 0) => ({ re, im });
+const cadd = (a, b) => C(a.re + b.re, a.im + b.im);
+const csub = (a, b) => C(a.re - b.re, a.im - b.im);
+const cmul = (a, b) => C(a.re*b.re - a.im*b.im, a.re*b.im + a.im*b.re);
+const cdiv = (a, b) => { const d = b.re*b.re + b.im*b.im; return C((a.re*b.re + a.im*b.im)/d, (a.im*b.re - a.re*b.im)/d); };
+const cabs = a => Math.hypot(a.re, a.im);
+
+function charPoly(A) {
+  const tr = A[0][0] + A[1][1] + A[2][2];
+  const m1 = A[1][1]*A[2][2] - A[1][2]*A[2][1];
+  const m2 = A[0][0]*A[2][2] - A[0][2]*A[2][0];
+  const m3 = A[0][0]*A[1][1] - A[0][1]*A[1][0];
+  const det = A[0][0]*m1 - A[0][1]*(A[1][0]*A[2][2] - A[1][2]*A[2][0]) + A[0][2]*(A[1][0]*A[2][1] - A[1][1]*A[2][0]);
+  return { tr, m1, m2, m3, c1: m1 + m2 + m3, det };
+}
+
+function solveCubic(tr, c1, det) {
+  const a = -tr, b = c1, c = -det;
+  const f = x => ((x + a)*x + b)*x + c, fp = x => (3*x + 2*a)*x + b;
+  const polish = x => { for (let k = 0; k < 30; k++) { const d = fp(x); if (Math.abs(d) < 1e-14) break; const s = f(x)/d; x -= s; if (Math.abs(s) < 1e-15) break; } return x; };
+  const p = b - a*a/3, q = 2*a*a*a/27 - a*b/3 + c;
+  const scale = Math.max(1, Math.abs(a), Math.abs(b) ** 0.5, Math.abs(c) ** (1/3));
+  const D = (q/2)**2 + (p/3)**3, tol = 1e-10 * scale ** 6;
+  const sh = -a/3;
+  if (Math.abs(p) < 1e-12 * scale*scale && Math.abs(q) < 1e-12 * scale**3) return [C(sh), C(sh), C(sh)];
+  if (Math.abs(D) <= tol) {
+    const u = Math.cbrt(-q/2);
+    return [C(polish(2*u + sh)), C(-u + sh), C(-u + sh)].sort((x, y) => y.re - x.re);
+  }
+  if (D > 0) {
+    const s = Math.sqrt(D), u = Math.cbrt(-q/2 + s), v = Math.cbrt(-q/2 - s);
+    const r = polish(u + v + sh);
+    const re = -(u + v)/2 + sh, im = Math.sqrt(3)/2 * (u - v);
+    return [C(r), C(re, Math.abs(im)), C(re, -Math.abs(im))];
+  }
+  const m = 2*Math.sqrt(-p/3), th = Math.acos(Math.max(-1, Math.min(1, 3*q/(p*m)))) / 3;
+  return [0, 1, 2].map(k => C(polish(m*Math.cos(th - 2*Math.PI*k/3) + sh))).sort((x, y) => y.re - x.re);
+}
+
+function groupRoots(roots, scale) {
+  const out = [];
+  roots.forEach(z => {
+    const g = out.find(o => cabs(csub(o.z, z)) < 1e-6 * Math.max(1, scale));
+    if (g) g.mult++; else out.push({ z, mult: 1 });
+  });
+  return out;
+}
+
+function eigvecs(A, lam, scale) {
+  const M = A.map((r, i) => r.map((v, j) => i === j ? csub(C(v), lam) : C(v)));
+  const cross = (u, v) => [
+    csub(cmul(u[1], v[2]), cmul(u[2], v[1])),
+    csub(cmul(u[2], v[0]), cmul(u[0], v[2])),
+    csub(cmul(u[0], v[1]), cmul(u[1], v[0]))
+  ];
+  const norm = v => Math.sqrt(v.reduce((s, z) => s + z.re*z.re + z.im*z.im, 0));
+  const tol = 1e-7 * Math.max(1, scale) ** 2;
+  let best = null, bn = 0;
+  [[0,1],[0,2],[1,2]].forEach(([i, j]) => { const v = cross(M[i], M[j]); const n = norm(v); if (n > bn) { bn = n; best = v; } });
+  if (bn > tol) return [normalize(best)];
+  const rows = M.map(r => ({ r, n: norm(r) })).sort((x, y) => y.n - x.n);
+  if (rows[0].n < 1e-7 * Math.max(1, scale)) return [[C(1),C(0),C(0)], [C(0),C(1),C(0)], [C(0),C(0),C(1)]];
+  const r = rows[0].r.map(z => z.re);
+  const k = r.map(Math.abs).indexOf(Math.max(...r.map(Math.abs)));
+  const others = [0, 1, 2].filter(i => i !== k);
+  return others.map(o => { const v = [0, 0, 0]; v[o] = 1; v[k] = -r[o]/r[k]; return normalize(v.map(x => C(x))); });
+}
+function normalize(v) {
+  const real = v.every(z => Math.abs(z.im) < 1e-9);
+  if (real) {
+    const n = Math.hypot(...v.map(z => z.re));
+    let w = v.map(z => z.re / n);
+    const big = w.reduce((m, x) => Math.abs(x) > Math.abs(m) ? x : m, 0);
+    if (big < 0) w = w.map(x => -x);
+    return w.map(x => C(x));
+  }
+  const piv = v.reduce((m, z) => cabs(z) > cabs(m) ? z : m, C(0));
+  return v.map(z => cdiv(z, piv));
+}
+const vecStr = v => '[' + v.map(fmtC).join(', ') + ']';
+const matStr = (M, f = fmt) => {
+  const s = M.map(r => r.map(f));
+  const w = Math.max(...s.flat().map(x => x.length));
+  return s.map(r => '│ ' + r.map(x => x.padStart(w)).join('  ') + ' │').join('\n');
+};
+
+function update() {
+  let bad = false;
+  const vals = inputs.map(inp => {
+    const t = inp.value.trim().replace('−', '-');
+    const ok = t !== '' && !isNaN(+t) && isFinite(+t);
+    inp.classList.toggle('bad', !ok);
+    if (!ok) bad = true;
+    return +t;
+  });
+  if (bad) { $('err').textContent = 'Enter a number in every cell.'; return; }
+  $('err').textContent = '';
+  const A = [vals.slice(0, 3), vals.slice(3, 6), vals.slice(6, 9)];
+  const scale = Math.max(1, ...vals.map(Math.abs));
+  const P = charPoly(A);
+  const roots = solveCubic(P.tr, P.c1, P.det);
+  const groups = groupRoots(roots, scale);
+  const sym = A[0][1] === A[1][0] && A[0][2] === A[2][0] && A[1][2] === A[2][1];
+
+  const results = groups.map(g => {
+    const vs = eigvecs(A, g.z, scale);
+    return { ...g, vs, geom: vs.length };
+  });
+
+  $('eigs').innerHTML = results.map((r, i) => {
+    const tags = (r.mult > 1 ? `<span class="tag info">×${r.mult}</span>` : '') +
+                 (r.geom < r.mult ? `<span class="tag warn">defective</span>` : '') +
+                 (Math.abs(r.z.im) > 1e-9 ? `<span class="tag info">complex</span>` : '');
+    return `<div class="eig"><div class="l">λ${sub(i + 1)}${tags}</div><div class="n">${fmtC(r.z)}</div>` +
+      r.vs.map(v => `<div class="vec">v = ${vecStr(v)}</div>`).join('') + `</div>`;
+  }).join('');
+
+  drawPlot(P, roots, scale);
+  renderSteps(A, P, roots, results, sym);
+}
+const sub = n => String(n).split('').map(d => '₀₁₂₃₄₅₆₇₈₉'[d]).join('');
+
+function drawPlot(P, roots, scale) {
+  const S = $('plot'); S.innerHTML = '';
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); S.appendChild(e); return e; };
+  const tx = (s, x, y, an) => { const e = el('text', { x, y, 'text-anchor': an || 'middle' }); e.textContent = s; };
+  const p = x => -(x*x*x) + P.tr*x*x - P.c1*x + P.det;
+  const reals = roots.filter(z => Math.abs(z.im) < 1e-9).map(z => z.re);
+  const centers = roots.map(z => z.re);
+  let lo = Math.min(...centers), hi = Math.max(...centers);
+  const span = Math.max(hi - lo, 2);
+  lo -= span * 0.35; hi += span * 0.35;
+  let ymin = Infinity, ymax = -Infinity;
+  for (let i = 0; i <= 200; i++) { const y = p(lo + (hi - lo) * i / 200); ymin = Math.min(ymin, y); ymax = Math.max(ymax, y); }
+  const yr = Math.max(ymax - ymin, 1); ymin -= yr * .08; ymax += yr * .08;
+  if (ymin > 0) ymin = -yr * .1; if (ymax < 0) ymax = yr * .1;
+  const L = 50, R = 665, T = 12, B = 225;
+  const X = x => L + (x - lo) / (hi - lo) * (R - L), Y = y => B - (y - ymin) / (ymax - ymin) * (B - T);
+  const nice = r => { const m = 10 ** Math.floor(Math.log10(r / 5)); return [1, 2, 5, 10].map(k => k * m).find(s => r / s <= 6); };
+  const sx = nice(hi - lo), sy = nice(ymax - ymin);
+  for (let v = Math.ceil(ymin / sy) * sy; v <= ymax; v += sy) { el('line', { x1: L, x2: R, y1: Y(v), y2: Y(v), stroke: '#D3D1C7', 'stroke-width': .5 }); tx(fmt(v, 2), L - 6, Y(v) + 4, 'end'); }
+  for (let v = Math.ceil(lo / sx) * sx; v <= hi; v += sx) tx(fmt(v, 2), X(v), B + 16);
+  el('line', { x1: L, x2: R, y1: Y(0), y2: Y(0), stroke: '#888780' });
+  tx('λ', (L + R) / 2, B + 32);
+  let d = '';
+  for (let i = 0; i <= 300; i++) { const x = lo + (hi - lo) * i / 300; d += (i ? 'L' : 'M') + X(x).toFixed(1) + ',' + Y(p(x)).toFixed(1); }
+  el('path', { d, fill: 'none', stroke: '#2a78d6', 'stroke-width': 2 });
+  [...new Set(reals.map(r => fmt(r, 6)))].map(Number).forEach(r => {
+    el('circle', { cx: X(r), cy: Y(0), r: 5, fill: '#E24B4A', stroke: '#fff', 'stroke-width': 2 });
+    tx(fmt(r, 3), X(r), Y(0) - 10);
+  });
+}
+
+function renderSteps(A, P, roots, results, sym) {
+  const a = fmt;
+  const polyStr = `p(λ) = −λ³ ${sgn(P.tr)} ${a(Math.abs(P.tr))}λ² ${sgn(-P.c1)} ${a(Math.abs(P.c1))}λ ${sgn(P.det)} ${a(Math.abs(P.det))}`;
+  const AmL = A.map((r, i) => r.map((v, j) => i === j ? (v === 0 ? '−λ' : `${a(v)}−λ`) : a(v)));
+  const sumRe = roots.reduce((s, z) => s + z.re, 0);
+  const prod = roots.reduce((s, z) => cmul(s, z), C(1)).re;
+  let html = '';
+
+  html += `<div class="step"><h3>1. Subtract λ from the diagonal</h3>
+    <p>An eigenvalue λ is a number for which Av = λv has a non-zero solution v. Rearranged, that's (A − λI)v = 0, which only has a non-zero solution when A − λI is singular.</p>
+    <div class="math">A − λI =\n${matStr(AmL, x => x)}</div></div>`;
+
+  html += `<div class="step"><h3>2. Set the determinant to zero</h3>
+    <p>For a 3×3 matrix, det(A − λI) expands to a cubic. Its coefficients come from three quantities you can read off A:</p>
+    <div class="math">trace(A)                 = ${a(A[0][0])} + ${a(A[1][1])} + ${a(A[2][2])} = ${a(P.tr)}
+sum of 2×2 principal minors = ${a(P.m1)} + ${a(P.m2)} + ${a(P.m3)} = ${a(P.c1)}
+det(A)                   = ${a(P.det)}</div>
+    <div class="math">p(λ) = −λ³ + trace·λ² − (minors)·λ + det
+${polyStr}</div></div>`;
+
+  const kind = roots.every(z => Math.abs(z.im) < 1e-9)
+    ? (results.length < 3 ? 'three real roots, some repeated' : 'three distinct real roots')
+    : 'one real root and a complex conjugate pair';
+  html += `<div class="step"><h3>3. Solve the cubic</h3>
+    <p>This polynomial has ${kind}. A cubic can be solved exactly (Cardano's formula, or the trigonometric form when all roots are real). In practice software uses iterative methods such as the QR algorithm.</p>
+    <div class="math">${roots.map((z, i) => `λ${sub(i + 1)} = ${fmtC(z)}`).join('\n')}</div>
+    <p>Check: the eigenvalues add up to the trace (${a(sumRe)} = ${a(P.tr)}) and multiply to the determinant (${a(prod)} = ${a(P.det)}).</p></div>`;
+
+  html += `<div class="step"><h3>4. Find each eigenvector</h3>
+    <p>For each λ, solve (A − λI)v = 0. For a 3×3 matrix with a single eigenvector, the cross product of two independent rows of A − λI gives it directly, because that vector is perpendicular to every row.</p>`;
+  results.forEach((r, i) => {
+    const lines = r.vs.map(v => {
+      const Av = A.map(row => row.reduce((s, x, j) => cadd(s, cmul(C(x), v[j])), C(0)));
+      const lv = v.map(z => cmul(r.z, z));
+      return `v  = ${vecStr(v)}\nAv = ${vecStr(Av)}\nλv = ${vecStr(lv)}`;
+    }).join('\n\n');
+    let note = '';
+    if (r.geom > 1) note = `<p>A − λI has rank ${3 - r.geom}, so λ = ${fmtC(r.z)} has a ${r.geom}-dimensional eigenspace. Any combination of these vectors is also an eigenvector.</p>`;
+    if (r.geom < r.mult) note = `<p>λ = ${fmtC(r.z)} is repeated ${r.mult} times but has only ${r.geom} independent eigenvector. The matrix is defective and can't be diagonalized.</p>`;
+    html += `<p style="margin-top:.75rem">λ = ${fmtC(r.z)}:</p><div class="math">${lines}</div>${note}`;
+  });
+  html += `<p>Av equals λv in every case, which confirms each pair. Real eigenvectors are scaled to length 1; complex ones are scaled so their largest entry is 1.</p></div>`;
+
+  if (sym) html += `<div class="step"><h3>Note: symmetric matrix</h3><p>A equals its transpose, so its eigenvalues are always real and its eigenvectors are perpendicular to each other. Covariance matrices are symmetric, which is why principal component analysis (PCA) always gives real variances along perpendicular directions.</p></div>`;
+
+  $('steps').innerHTML = html;
+}
+
+document.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', () => setMatrix(PRESETS[b.dataset.p])));
+$('rand').addEventListener('click', () => setMatrix([0, 1, 2].map(() => [0, 1, 2].map(() => Math.floor(Math.random() * 11) - 5))));
+setMatrix(PRESETS.sym);
+</script>
+</body>
+</html>

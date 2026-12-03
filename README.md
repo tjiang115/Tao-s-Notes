@@ -7,6 +7,7 @@ A static site of interactive statistics visuals. No build step: Vercel serves th
 ```
 index.html              Home page (cards are generated from the nav list)
 power-sample-size.html  Power and sample size explorer
+eigenvalues.html        Eigenvalues of a 3×3 matrix, step by step
 _template.html          Copy this to start a new page
 assets/nav.js           The page list: sidebar and home cards are built from it
 assets/style.css        Shared styles (light and dark mode)
