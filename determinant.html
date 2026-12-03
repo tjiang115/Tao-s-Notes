@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Determinant of a matrix</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<nav id="sidebar"></nav>
+<div class="content">
+  <div class="topbar"><button id="menu-toggle" aria-label="Open menu">☰</button></div>
+  <main>
+    <h1>Determinant of a matrix</h1>
+    <p class="sub">Two ways to get the same number: cofactor expansion and row reduction. Pick a size and type in a matrix or choose an example.</p>
+    <div id="input"></div>
+    <div id="out"></div>
+  </main>
+</div>
+<script src="assets/nav.js"></script>
+<script src="assets/matrix.js"></script>
+<script>
+{
+  const { mat, fmt, par, det, minor, reduce, steps, ONE } = MX;
+  const PRESETS = {
+    2: [["Basic", [[3, 8], [4, 6]]], ["Singular", [[2, 4], [1, 2]]], ["Fractions", [["1/2", "1/3"], [2, 5]]]],
+    3: [["Basic", [[2, -3, 1], [2, 0, -1], [1, 4, 5]]], ["Needs a swap", [[0, 2, 1], [3, 1, -1], [1, 0, 2]]], ["Singular", [[1, 2, 3], [4, 5, 6], [7, 8, 9]]], ["Triangular", [[2, 5, -1], [0, 3, 4], [0, 0, -2]]]],
+    4: [["Basic", [[1, 0, 2, -1], [3, 0, 0, 5], [2, 1, 4, -3], [1, 0, 5, 0]]], ["Singular", [[1, 2, 3, 4], [2, 4, 6, 8], [0, 1, 1, 0], [3, 1, 2, 5]]], ["Diagonal", [[2, 0, 0, 0], [0, -1, 0, 0], [0, 0, 3, 0], [0, 0, 0, 4]]]]
+  };
+  const out = document.getElementById("out");
+
+  function cofactorHTML(M, n) {
+    if (n === 2) {
+      const [[a, b], [c, d]] = M;
+      return `<div class="step"><h3>Method 1: the 2 × 2 formula</h3>
+        <p>For a 2 × 2 matrix, multiply down the main diagonal and subtract the product of the other diagonal.</p>
+        <div class="math">det = ad − bc
+    = ${par(a)}·${par(d)} − ${par(b)}·${par(c)}
+    = ${fmt(a.mul(d))} − ${par(b.mul(c))}
+    = ${fmt(det(M))}</div></div>`;
+    }
+    const rows = M[0].map((a, j) => {
+      const sign = j % 2 ? "−" : "+";
+      const Mj = minor(M, 0, j);
+      const dm = det(Mj);
+      const term = j % 2 ? a.mul(dm).neg() : a.mul(dm);
+      let how = "";
+      if (n === 3) {
+        const [[p, q], [r, s]] = Mj;
+        how = ` = ${par(p)}·${par(s)} − ${par(q)}·${par(r)}`;
+      }
+      return `<div class="term"><span>${sign} ${par(a)} ×</span><span class="inline-mat">${mat(Mj)}</span>
+        <span>${a.isZero() ? "= 0 (the entry is 0, so this term drops out)" : `${how} → ${sign} ${par(a)} × ${par(dm)} = ${fmt(term)}`}</span></div>`;
+    }).join("");
+    const signs = M[0].map((_, j) => (j % 2 ? "−" : "+")).join(" ");
+    return `<div class="step"><h3>Method 1: cofactor expansion along row 1</h3>
+      <p>Take each entry in the first row, multiply it by the determinant of the smaller matrix left when you delete that entry's row and column (its minor), and alternate signs ${signs}.</p>
+      <div class="terms">${rows}</div>
+      <div class="math">det = ${M[0].map((a, j) => { const dm = det(minor(M, 0, j)); const t = j % 2 ? a.mul(dm).neg() : a.mul(dm); return (j ? " + " : "") + par(t); }).join("")} = ${fmt(det(M))}</div>
+      <p>Tip: you can expand along any row or column. Choosing one with many zeros saves work, because zero entries make their whole term vanish.${n === 4 ? " For a 4 × 4 matrix each minor is itself a 3 × 3 determinant, so the work grows quickly; that's why row reduction is preferred for larger matrices." : ""}</p></div>`;
+  }
+
+  function rowReduceHTML(M, n) {
+    const R = reduce(M, n);
+    const U = R.M;
+    const diag = U.map((r, i) => r[i]);
+    let prod = ONE; diag.forEach(x => prod = prod.mul(x));
+    const sign = R.swaps % 2 ? -1 : 1;
+    const val = sign < 0 ? prod.neg() : prod;
+    const singular = R.rank < n;
+    return `<div class="step"><h3>Method 2: row reduction to triangular form</h3>
+      <p>Use row operations to make every entry below the diagonal zero. Adding a multiple of one row to another doesn't change the determinant. Swapping two rows flips its sign. (Scaling a row would scale it too, so this method avoids that.)</p>
+      ${steps(R.steps)}
+      <p>Result (upper triangular):</p>${mat(U)}
+      <div class="math">det = ${R.swaps ? `(−1)^${R.swaps} × ` : ""}${diag.map(par).join(" × ")}
+    = ${fmt(val)}</div>
+      <p>${R.swaps ? `There ${R.swaps === 1 ? "was 1 row swap" : `were ${R.swaps} row swaps`}, so the sign is ${sign < 0 ? "flipped" : "unchanged"}. ` : ""}The determinant of a triangular matrix is just the product of its diagonal.${singular ? " A zero appeared on the diagonal, so the determinant is 0." : ""}</p></div>`;
+  }
+
+  function render(M, n) {
+    const d = det(M);
+    const zero = d.isZero();
+    out.innerHTML = `
+      <div class="result"><div><div class="l">det(A)</div><div class="n">${fmt(d)}</div></div>
+        <div style="font-size:14px;color:var(--text-secondary);max-width:460px">${zero
+          ? "The determinant is 0, so A is singular: it has no inverse, and Ax = b has either no solution or infinitely many."
+          : `A is invertible. Geometrically, A scales ${n === 2 ? "areas" : "volumes"} by a factor of ${fmt(d.abs())}${d.isNeg() ? " and flips orientation (the sign is negative)" : ""}.`}</div></div>
+      <h2>Step by step</h2>
+      ${cofactorHTML(M, n)}
+      ${rowReduceHTML(M, n)}
+      <div class="step"><h3>Useful facts</h3>
+        <p>det(AB) = det(A)·det(B), det(Aᵀ) = det(A), and det(A⁻¹) = 1 / det(A). If one row is a multiple of another, or a row is all zeros, the determinant is 0.</p></div>`;
+  }
+
+  MX.setup({ root: document.getElementById("input"), sizes: [2, 3, 4], size: 3, presets: PRESETS, label: "A =", onChange: render });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gaussian elimination</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<nav id="sidebar"></nav>
+<div class="content">
+  <div class="topbar"><button id="menu-toggle" aria-label="Open menu">☰</button></div>
+  <main>
+    <h1>Solving linear equations with Gaussian elimination</h1>
+    <p class="sub">Enter the coefficients of each equation and the right-hand side b. Each row of the grid is one equation.</p>
+    <div id="input"></div>
+    <div id="out"></div>
+  </main>
+</div>
+<script src="assets/nav.js"></script>
+<script src="assets/matrix.js"></script>
+<script>
+{
+  const { Frac, ZERO, mat, fmt, par, reduce, steps, mulMat } = MX;
+  const V = ["x", "y", "z", "w"];
+  const PRESETS = {
+    2: [["One solution", [[2, 1, 5], [1, -1, 1]]], ["No solution", [[1, 2, 3], [2, 4, 7]]], ["Infinitely many", [[1, 2, 3], [2, 4, 6]]]],
+    3: [["One solution", [[2, 1, -1, 8], [-3, -1, 2, -11], [-2, 1, 2, -3]]], ["Needs a swap", [[0, 1, 1, 4], [1, 1, 1, 6], [2, -1, 1, 3]]], ["No solution", [[1, 1, 1, 2], [1, 2, 3, 5], [2, 3, 4, 9]]], ["Infinitely many", [[1, 1, 1, 2], [1, 2, 3, 5], [2, 3, 4, 7]]]],
+    4: [["One solution", [[1, 1, 1, 1, 10], [2, -1, 1, 0, 3], [0, 1, -2, 1, 0], [1, 0, 1, -1, 0]]], ["Infinitely many", [[1, 2, 0, 1, 4], [0, 1, 1, 0, 2], [1, 3, 1, 1, 6], [2, 0, -2, 1, 1]]]]
+  };
+  const out = document.getElementById("out");
+
+  function eqStr(row, n) {
+    let s = "";
+    for (let j = 0; j < n; j++) {
+      const a = row[j];
+      if (a.isZero()) continue;
+      const mag = a.abs().isOne() ? "" : par(a.abs());
+      s += s ? (a.isNeg() ? " − " : " + ") : (a.isNeg() ? "−" : "");
+      s += mag + V[j];
+    }
+    return (s || "0") + " = " + fmt(row[n]);
+  }
+
+  function backSub(U, n) {
+    const x = Array(n).fill(ZERO), lines = [];
+    for (let i = n - 1; i >= 0; i--) {
+      let rhs = U[i][n];
+      const parts = [];
+      for (let j = i + 1; j < n; j++) {
+        if (U[i][j].isZero()) continue;
+        rhs = rhs.sub(U[i][j].mul(x[j]));
+        parts.push(`${par(U[i][j])}·${par(x[j])}`);
+      }
+      x[i] = rhs.div(U[i][i]);
+      const numer = parts.length ? `(${fmt(U[i][n])} − ${parts.join(" − ")})` : fmt(U[i][n]);
+      lines.push(`${V[i]} = ${numer} ÷ ${par(U[i][i])} = ${fmt(x[i])}`);
+    }
+    return { x, lines };
+  }
+
+  function render(M, n) {
+    const A = M.map(r => r.slice(0, n)), b = M.map(r => r[n]);
+    const R = reduce(M, n);
+    const U = R.M;
+    const badRow = U.findIndex(r => r.slice(0, n).every(v => v.isZero()) && !r[n].isZero());
+    let html = `<h2>Step by step</h2>
+      <div class="step"><h3>1. Write the system as an augmented matrix</h3>
+        <div class="math">${M.map(r => eqStr(r, n)).join("\n")}</div>
+        <p>Put the coefficients on the left and the right-hand sides after the dashed line: [A | b].</p>${mat(M, { aug: n })}</div>
+      <div class="step"><h3>2. Forward elimination</h3>
+        <p>Work column by column. Use the pivot (the first non-zero entry on the diagonal) to make every entry below it zero. Each operation changes the equations without changing their solutions.</p>
+        ${steps(R.steps, n)}
+        <p>Row echelon form:</p>${mat(U, { aug: n })}
+        <div class="math">${U.map(r => eqStr(r, n)).join("\n")}</div></div>`;
+
+    let result;
+    if (badRow >= 0) {
+      result = `<div class="result"><div><div class="l">Solution</div><div class="n">No solution</div></div><div style="font-size:14px;color:var(--text-secondary);max-width:440px">The system is inconsistent: the equations contradict each other.</div></div>`;
+      html += `<div class="step"><h3>3. Read off the result</h3>
+        <p>Row ${badRow + 1} now says <strong>0 = ${fmt(U[badRow][n])}</strong>, which is impossible. No values of ${V.slice(0, n).join(", ")} can satisfy every equation at once, so the system has no solution.</p></div>`;
+    } else if (R.rank === n) {
+      const { x, lines } = backSub(U, n);
+      const check = mulMat(A, x.map(v => [v])).map(r => r[0]);
+      result = `<div class="result"><div><div class="l">Unique solution</div><div class="n">${x.map((v, i) => `${V[i]} = ${fmt(v)}`).join(", &nbsp;")}</div></div></div>`;
+      html += `<div class="step"><h3>3. Back substitution</h3>
+        <p>The last equation has one unknown, so solve it first. Then substitute upward, one equation at a time.</p>
+        <div class="math">${lines.join("\n")}</div></div>
+        <div class="step"><h3>4. Check</h3>
+        <p>Plug the solution back into the original equations:</p>
+        <div class="math">${A.map((r, i) => `${r.map((a, j) => `${par(a)}·${par(x[j])}`).join(" + ")} = ${fmt(check[i])}  ${check[i].sub(b[i]).isZero() ? "✓" : "✗"}`).join("\n")}</div></div>`;
+    } else {
+      const F = reduce(M, n, { full: true, normalize: true }).M;
+      const pivotCols = [];
+      F.forEach(r => { const c = r.slice(0, n).findIndex(v => !v.isZero()); if (c >= 0) pivotCols.push(c); });
+      const free = [...Array(n).keys()].filter(j => !pivotCols.includes(j));
+      const sol = pivotCols.map((c, i) => {
+        let s = fmt(F[i][n]);
+        free.forEach(f => { const a = F[i][f]; if (!a.isZero()) s += ` ${a.isNeg() ? "+" : "−"} ${a.abs().isOne() ? "" : par(a.abs())}${V[f]}`; });
+        return `${V[c]} = ${s}`;
+      });
+      free.forEach(f => sol.push(`${V[f]} is free (any number)`));
+      result = `<div class="result"><div><div class="l">Solution</div><div class="n">Infinitely many</div></div><div style="font-size:14px;color:var(--text-secondary);max-width:440px">${free.length} free variable${free.length > 1 ? "s" : ""}: ${free.map(f => V[f]).join(", ")}. Every choice gives a solution.</div></div>`;
+      html += `<div class="step"><h3>3. Read off the result</h3>
+        <p>Only ${R.rank} of the ${n} rows have a pivot. The others became 0 = 0, which is always true and adds no information. With fewer independent equations than unknowns, some variables are free.</p>
+        <p>Reducing further, so each pivot is 1 and the only non-zero entry in its column (reduced row echelon form), makes the solution easy to read:</p>${mat(F, { aug: n })}
+        <div class="math">${sol.join("\n")}</div></div>`;
+    }
+    out.innerHTML = result + html;
+  }
+
+  MX.setup({
+    root: document.getElementById("input"), sizes: [2, 3, 4], size: 3, presets: PRESETS, aug: true,
+    label: "[A | b] =", colLabels: n => [...V.slice(0, n), "b"], onChange: render
+  });
+}
+</script>
+</body>
+</html>

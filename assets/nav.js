@@ -26,6 +26,21 @@ const NAV = [
         title: "Eigenvalues (3×3)",
         href: "eigenvalues.html",
         description: "Eigenvalues and eigenvectors of a 3×3 matrix, step by step."
+      },
+      {
+        title: "Determinant",
+        href: "determinant.html",
+        description: "Cofactor expansion and row reduction, for 2×2 to 4×4 matrices."
+      },
+      {
+        title: "Gaussian elimination",
+        href: "gaussian-elimination.html",
+        description: "Solve a system of linear equations, including no-solution and infinite cases."
+      },
+      {
+        title: "Matrix inverse",
+        href: "inverse.html",
+        description: "Find A⁻¹ with Gauss–Jordan elimination on [A | I]."
       }
     ]
   }

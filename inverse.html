@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inverse of a matrix</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<nav id="sidebar"></nav>
+<div class="content">
+  <div class="topbar"><button id="menu-toggle" aria-label="Open menu">☰</button></div>
+  <main>
+    <h1>Inverse of a matrix</h1>
+    <p class="sub">The inverse A⁻¹ undoes A: A·A⁻¹ = I. This page finds it with Gauss–Jordan elimination on [A | I].</p>
+    <div id="input"></div>
+    <div id="out"></div>
+  </main>
+</div>
+<script src="assets/nav.js"></script>
+<script src="assets/matrix.js"></script>
+<script>
+{
+  const { mat, fmt, par, det, reduce, steps, mulMat, identity } = MX;
+  const PRESETS = {
+    2: [["Basic", [[4, 7], [2, 6]]], ["Singular", [[2, 4], [1, 2]]], ["Rotation", [[0, -1], [1, 0]]]],
+    3: [["Basic", [[2, 1, 1], [1, 3, 2], [1, 0, 0]]], ["Needs a swap", [[0, 1, 2], [1, 0, 3], [4, -3, 8]]], ["Singular", [[1, 2, 3], [4, 5, 6], [7, 8, 9]]]],
+    4: [["Basic", [[1, 0, 2, 0], [1, 1, 0, 0], [1, 2, 0, 1], [1, 1, 1, 1]]], ["Singular", [[1, 2, 3, 4], [2, 4, 6, 8], [0, 1, 1, 0], [3, 1, 2, 5]]]]
+  };
+  const out = document.getElementById("out");
+
+  function render(A, n) {
+    const I = identity(n);
+    const AI = A.map((r, i) => [...r, ...I[i]]);
+    const R = reduce(AI, n, { full: true, normalize: true });
+    const ok = R.rank === n;
+    const d = det(A);
+    let html = "";
+
+    if (ok) {
+      const inv = R.M.map(r => r.slice(n));
+      const check = mulMat(A, inv);
+      html += `<div class="result"><div><div class="l">A⁻¹</div>${mat(inv)}</div>
+        <div style="font-size:14px;color:var(--text-secondary);max-width:380px">det(A) = ${fmt(d)}, which isn't 0, so the inverse exists.</div></div>`;
+      if (n === 2) {
+        const [[a, b], [c, e]] = A;
+        html += `<h2>Shortcut for 2 × 2</h2><div class="step"><h3>Swap, negate, divide by the determinant</h3>
+          <p>Swap the two diagonal entries, change the sign of the other two, and divide everything by det(A) = ad − bc.</p>
+          <div class="math">A⁻¹ = 1/(ad − bc) · │  d  −b │
+                     │ −c   a │
+    = 1/${par(d)} · │ ${fmt(e)}  ${fmt(b.neg())} │
+                   │ ${fmt(c.neg())}  ${fmt(a)} │</div></div>`;
+      }
+      html += `<h2>Step by step: Gauss–Jordan elimination</h2>
+        <div class="step"><h3>1. Place the identity matrix next to A</h3>
+          <p>Write [A | I]. Every row operation you apply to A is also applied to I.</p>${mat(AI, { aug: n })}</div>
+        <div class="step"><h3>2. Reduce the left side to the identity</h3>
+          <p>For each column: get a non-zero pivot (swap if needed), divide its row so the pivot is 1, then clear every other entry in that column, above and below.</p>
+          ${steps(R.steps, n)}</div>
+        <div class="step"><h3>3. Read off the inverse</h3>
+          <p>The left side is now I, so the right side is A⁻¹. Why it works: the row operations together amount to multiplying by A⁻¹, which turns A into I and I into A⁻¹.</p>${mat(R.M, { aug: n })}</div>
+        <div class="step"><h3>4. Check: A · A⁻¹ = I</h3>
+          <div class="term"><span class="inline-mat">${mat(A)}</span><span>×</span><span class="inline-mat">${mat(inv)}</span><span>=</span><span class="inline-mat">${mat(check)}</span></div></div>
+        <div class="step"><h3>Using the inverse</h3>
+          <p>To solve Ax = b, compute x = A⁻¹b. In practice Gaussian elimination is faster and more accurate for one system; the inverse helps when you need to solve for many different b with the same A.</p></div>`;
+    } else {
+      html += `<div class="result"><div><div class="l">A⁻¹</div><div class="n">Doesn't exist</div></div>
+        <div style="font-size:14px;color:var(--text-secondary);max-width:420px">det(A) = 0, so A is singular. Some of its rows (or columns) depend on the others, and the information A throws away can't be recovered.</div></div>
+        <h2>Step by step: Gauss–Jordan elimination</h2>
+        <div class="step"><h3>1. Place the identity matrix next to A</h3>${mat(AI, { aug: n })}</div>
+        <div class="step"><h3>2. Try to reduce the left side to the identity</h3>
+          ${steps(R.steps, n)}
+          <p>Result:</p>${mat(R.M, { aug: n })}
+          <p>A row on the left side is all zeros, so the left side can never become I. That's the signal that A has no inverse, and it matches det(A) = 0.</p></div>`;
+    }
+    out.innerHTML = html;
+  }
+
+  MX.setup({ root: document.getElementById("input"), sizes: [2, 3, 4], size: 3, presets: PRESETS, label: "A =", onChange: render });
+}
+</script>
+</body>
+</html>
